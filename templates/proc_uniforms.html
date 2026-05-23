@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}Manage Uniforms{% endblock %}
+{% block page_title %}Manage Uniforms{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">Manage Uniform Types (A-Level & O-Level)</div>
+    <form action="{{ url_for('add_uniform') }}" method="POST" class="form-grid" style="margin-bottom:25px;">
+        <div class="form-group"><label>Name</label><input type="text" name="name" class="form-control" required></div>
+        <div class="form-group"><label>Default Qty</label><input type="number" name="qty" class="form-control" value="1"></div>
+        <div class="form-group"><label>Level</label><select name="level" class="form-control"><option value="All">All</option><option value="A">A-Level</option><option value="O">O-Level</option></select></div>
+        <div class="form-group"><label>Gender</label><select name="gender" class="form-control"><option value="All">All</option><option value="M">Male</option><option value="F">Female</option></select></div>
+        <div class="form-group" style="align-self:flex-end; display:flex; align-items:center; gap:10px;">
+            <label><input type="checkbox" name="is_new_default"> New Student Default?</label>
+            <button type="submit" class="btn btn-primary">Add Uniform</button>
+        </div>
+    </form>
+    <div class="table-responsive">
+        <table>
+            <thead><tr><th>Name</th><th>Qty</th><th>Level</th><th>Gender</th><th>New Default?</th><th>Action</th></tr></thead>
+            <tbody id="live-student-tbody">
+                {% for u in uniforms %}
+                <tr>
+                    <td>{{ u.name }}</td><td>{{ u.default_qty }}</td><td>{{ u.level }}</td><td>{{ u.gender }}</td><td>{{ 'Yes' if u.is_new_student_default else 'No' }}</td>
+                    <td>
+                        <button class="btn btn-sm btn-gold edit-uniform-btn" data-id="{{ u.id }}" data-name="{{ u.name }}" data-qty="{{ u.default_qty }}" data-level="{{ u.level }}" data-gender="{{ u.gender }}" data-default="{{ 'true' if u.is_new_student_default else 'false' }}" style="margin-right:5px;">Edit</button>
+                        <a href="{{ url_for('delete_uniform', uid=u.id) }}" class="btn btn-sm btn-primary" style="background:var(--error);" onclick="return confirm('Delete?')">Del</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="editUniformModal" class="modal-popup" style="top:20%; left:30%; width:40%;">
+    <h3 style="margin-top:0; color:var(--primary);">Edit Uniform Type</h3>
+    <form id="editUniformForm" method="POST" action="">
+        <div class="form-group"><label>Name</label><input type="text" id="edit_u_name" name="name" class="form-control" required></div>
+        <div class="form-group"><label>Default Qty</label><input type="number" id="edit_u_qty" name="qty" class="form-control"></div>
+        <div class="form-group"><label>Level</label><select id="edit_u_level" name="level" class="form-control"><option value="All">All</option><option value="A">A-Level</option><option value="O">O-Level</option></select></div>
+        <div class="form-group"><label>Gender</label><select id="edit_u_gender" name="gender" class="form-control"><option value="All">All</option><option value="M">Male</option><option value="F">Female</option></select></div>
+        <div class="form-group"><label><input type="checkbox" id="edit_u_default" name="is_new_default"> New Student Default?</label></div>
+        <div style="margin-top:20px; display:flex; gap:10px;">
+            <button type="submit" class="btn btn-gold">Save Changes</button>
+            <button type="button" onclick="document.getElementById('editUniformModal').style.display='none'" class="btn btn-primary" style="background:var(--text-muted);">Cancel</button>
+        </div>
+    </form>
+</div>
+<script>
+    document.querySelectorAll('.edit-uniform-btn').forEach(btn => { btn.addEventListener('click', function() { document.getElementById('editUniformForm').action = "/procurement/edit_uniform/" + this.dataset.id; document.getElementById('edit_u_name').value = this.dataset.name; document.getElementById('edit_u_qty').value = this.dataset.qty; document.getElementById('edit_u_level').value = this.dataset.level; document.getElementById('edit_u_gender').value = this.dataset.gender; document.getElementById('edit_u_default').checked = this.dataset.default === 'true'; document.getElementById('editUniformModal').style.display = 'block'; }); });
+</script>
+{% endblock %}

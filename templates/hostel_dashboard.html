@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+{% block title %}Hostel Allocation{% endblock %}
+{% block page_title %}{% if user_gender == 'M' %}Boys{% elif user_gender == 'F' %}Girls{% else %}Hostel{% endif %} Allocation{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">Declare Classes Using School Mattresses <a href="{{ url_for('hostel_pdf') }}" class="btn btn-sm btn-gold" style="float:right;">Download PDF</a></div>
+    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 15px;">
+        If a class is toggled here, students in that class will be registered with a <strong>Mattress Number</strong> instead of a Bed Number.
+    </p>
+    <form action="{{ url_for('toggle_mattress_class') }}" method="POST" class="form-grid" style="align-items:flex-end;">
+        <div class="form-group">
+            <label>Select Class to Toggle</label>
+            <select name="class_level" class="form-control">
+                <option>S1</option><option>S2</option><option>S3</option><option>S4</option><option>S5</option><option>S6</option>
+            </select>
+        </div>
+        <div class="form-group"><button type="submit" class="btn btn-primary btn-sm">Add / Remove Class</button></div>
+    </form>
+    <div style="margin-top:15px; display:flex; gap:10px; flex-wrap:wrap;">
+        {% if mattress_classes %}
+            {% for mc in mattress_classes %} 
+                <span class="badge badge-success" style="font-size: 0.9rem; padding: 8px 12px;">{{ mc.class_level }} 🛏️</span> 
+            {% endfor %}
+        {% else %}
+            <span class="badge badge-pending">No classes using mattresses currently</span>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">Assign Hostel / Bed / Mattress</div>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Student</th><th>Gender</th><th>Hostel</th><th>Room</th>
+                    <th>Mattress #</th><th>Status</th><th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="live-student-tbody">
+                {% for s in students %}
+                <tr>
+                    <td>{{ s.first_name }} {{ s.last_name }}</td>
+                    <td>{{ s.gender }}</td>
+                    <td>{{ s.hostel_record.hostel.name if s.hostel_record and s.hostel_record.hostel else 'Unassigned' }}</td>
+                    <td>{{ s.hostel_record.room_name if s.hostel_record and s.hostel_record.room_name else 'N/A' }}</td>
+                    <td>{{ s.hostel_record.mattress_number if s.hostel_record and s.hostel_record.mattress_number else '—' }}</td>
+                    <td><span class="badge badge-{{ 'success' if s.hostel_done else 'pending' }}">{{ 'Done' if s.hostel_done else 'Pending' }}</span></td>
+                    <td>
+                        <button class="btn btn-sm btn-primary assign-btn" 
+                            data-id="{{ s.id }}" data-gender="{{ s.gender }}" data-class="{{ s.stream[:2] }}">
+                            Assign
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Hostel Assignment Modal -->
+<div id="hostelModal" class="modal-popup" style="top:15%; left:25%; width:50%;">
+    <h3 id="hostelTitle" style="margin-top:0; color:var(--primary);"></h3>
+    <form id="hostelForm" method="POST" action="">
+        <div class="form-group">
+            <label>Hostel</label>
+            <select name="hostel_id" class="form-control" required>
+                <option value="">Select Hostel...</option>
+                {% for h in hostels %}<option value="{{ h.id }}">{{ h.name }} ({{ h.gender_type }})</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Room Name (Optional)</label>
+            <input type="text" name="room_name" class="form-control" placeholder="e.g. Blue Room, Block A">
+        </div>
+
+        <!-- Mattress Number Group (only for classes using school mattresses) -->
+        <div class="form-group" id="mattressGroup" style="display:none;">
+            <label>Mattress Number (Digits only)</label>
+            <input type="number" name="mattress_number" id="mattressInput" class="form-control" placeholder="e.g. 12" disabled>
+            <small id="mattressHint" style="color:var(--gold); font-weight:bold;"></small>
+        </div>
+
+        <div style="margin-top:25px; display:flex; gap:10px;">
+            <button type="submit" class="btn btn-gold">Save Assignment</button>
+            <button type="button" onclick="document.getElementById('hostelModal').style.display='none'" class="btn btn-primary" style="background:var(--text-muted);">Cancel</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    // Convert the Python list of mattress classes to a JS array (safe, no extra commas)
+    const mattressClasses = [{% for mc in mattress_classes %}"{{ mc.class_level }}"{% if not loop.last %}, {% endif %}{% endfor %}];
+
+    function openHostelModal(id, name, gender, classLevel) {
+        document.getElementById('hostelTitle').innerText = "Assign Hostel for " + name;
+        document.getElementById('hostelForm').action = "/hostel/assign/" + id;
+        
+            // Reset mattress input to default state
+        const mattressGroup = document.getElementById('mattressGroup');
+        const mattressInput = document.getElementById('mattressInput');
+        const mattressHint = document.getElementById('mattressHint');
+        if (mattressInput) mattressInput.value = '';
+        
+        // Check if student's class is a mattress class
+        if(mattressClasses.includes(classLevel)) {
+            // This class uses mattresses -> show mattress input
+            if (mattressGroup) mattressGroup.style.display = 'block';
+            if (mattressInput) {
+                mattressInput.disabled = false;  // Enable input
+                mattressInput.required = true;   // Make it required
+            }
+            if (mattressHint) mattressHint.innerText = gender === 'F' ? "Will format as HCLV-G ###" : "Will format as HCLV-B ###";
+        } else {
+            // Non-mattress classes: do not show mattress or bed inputs
+            if (mattressGroup) mattressGroup.style.display = 'none';
+            if (mattressInput) {
+                mattressInput.disabled = true;
+                mattressInput.required = false;
+                mattressInput.value = '';
+            }
+            if (mattressHint) mattressHint.innerText = '';
+        }
+        
+        document.getElementById('hostelModal').style.display = 'block';
+    }
+
+    // Use event delegation so dynamically replaced rows still respond
+    document.getElementById('live-student-tbody').addEventListener('click', function(e) {
+        const btn = e.target.closest('.assign-btn');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const gender = btn.dataset.gender;
+        const classLevel = btn.dataset.class;
+        // get student name from first cell in the row
+        const row = btn.closest('tr');
+        const nameCell = row ? row.querySelector('td') : null;
+        const name = nameCell ? nameCell.innerText.trim() : 'Student';
+        openHostelModal(id, name, gender, classLevel);
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}Term Requirements{% endblock %}
+{% block page_title %}Term Requirements{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">Manage Term Requirements (All Classes)</div>
+    <form action="{{ url_for('add_requirement') }}" method="POST" class="form-grid" style="margin-bottom:25px;">
+        <div class="form-group"><label>Class</label><select name="class_level" class="form-control"><option>S1</option><option>S2</option><option>S3</option><option>S4</option><option>S5</option><option>S6</option></select></div>
+        <div class="form-group"><label>Item Name</label><input type="text" name="item_name" class="form-control" required></div>
+        <div class="form-group"><label>Cash Alternative (UGX)</label><input type="number" step="0.01" name="cash_alternative" class="form-control" value="0"></div>
+        <div class="form-group" style="align-self:flex-end;"><button type="submit" class="btn btn-primary">Add Requirement</button></div>
+    </form>
+    <div class="table-responsive">
+        <table>
+            <thead><tr><th>Class</th><th>Item</th><th>Cash Alternative</th><th>Action</th></tr></thead>
+            <tbody id="live-student-tbody">
+                {% for r in requirements %}
+                <tr>
+                    <td>{{ r.class_level }}</td><td>{{ r.item_name }}</td><td>{{ r.cash_alternative }} UGX</td>
+                    <td>
+                        <button class="btn btn-sm btn-gold edit-req-btn" data-id="{{ r.id }}" data-class="{{ r.class_level }}" data-item="{{ r.item_name }}" data-cash="{{ r.cash_alternative }}" style="margin-right:5px;">Edit</button>
+                        <a href="{{ url_for('delete_requirement', rid=r.id) }}" class="btn btn-sm btn-primary" style="background:var(--error);" onclick="return confirm('Delete?')">Del</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="editReqModal" class="modal-popup" style="top:20%; left:30%; width:40%;">
+    <h3 style="margin-top:0; color:var(--primary);">Edit Term Requirement</h3>
+    <form id="editReqForm" method="POST" action="">
+        <div class="form-group"><label>Class</label><select id="edit_r_class" name="class_level" class="form-control"><option>S1</option><option>S2</option><option>S3</option><option>S4</option><option>S5</option><option>S6</option></select></div>
+        <div class="form-group"><label>Item Name</label><input type="text" id="edit_r_item" name="item_name" class="form-control" required></div>
+        <div class="form-group"><label>Cash Alternative (UGX)</label><input type="number" step="0.01" id="edit_r_cash" name="cash_alternative" class="form-control"></div>
+        <div style="margin-top:20px; display:flex; gap:10px;">
+            <button type="submit" class="btn btn-gold">Save Changes</button>
+            <button type="button" onclick="document.getElementById('editReqModal').style.display='none'" class="btn btn-primary" style="background:var(--text-muted);">Cancel</button>
+        </div>
+    </form>
+</div>
+<script>
+    document.querySelectorAll('.edit-req-btn').forEach(btn => { btn.addEventListener('click', function() { document.getElementById('editReqForm').action = "/procurement/edit_requirement/" + this.dataset.id; document.getElementById('edit_r_class').value = this.dataset.class; document.getElementById('edit_r_item').value = this.dataset.item; document.getElementById('edit_r_cash').value = this.dataset.cash; document.getElementById('editReqModal').style.display = 'block'; }); });
+</script>
+{% endblock %}

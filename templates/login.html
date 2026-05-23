@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <title>HCLV Login</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='logo.png') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .login-container { display:flex; justify-content:center; align-items:center; height:100vh; background:var(--primary-dark); }
+        .login-box { background:var(--surface); padding:40px; border-radius:10px; width:380px; box-shadow:var(--shadow); text-align:center; border-top: 5px solid var(--gold); }
+        .login-box img { height:80px; border-radius:50%; margin-bottom:15px; border: 3px solid var(--gold); }
+        .login-box h2 { color: var(--primary); margin-top:0; }
+        [data-theme="dark"] .login-box h2 { color: var(--gold); }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-box">
+            <img src="https://z-cdn-media.chatglm.cn/files/ee30e7c8-cb5d-43c4-ae10-b20b242fee94.png?auth_key=1879337173-854722e45f54472bbc363a496b7e6389-0-ac402fe17c0074962ad67f5450f399d1" alt="Logo">
+            <h2>HCLV Hub</h2>
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for cat, msg in messages %}<p style="color:var(--{{cat}})">{{msg}}</p>{% endfor %}
+            {% endwith %}
+            <form method="POST" style="margin-top:20px;">
+                <div class="form-group"><input type="text" name="username" class="form-control" placeholder="Username" required></div>
+                <div class="form-group"><input type="password" name="password" class="form-control" placeholder="Password" required></div>
+                <button type="submit" class="btn btn-gold" style="width:100%; margin-top:10px;">Sign In</button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

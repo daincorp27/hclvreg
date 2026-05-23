@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+{% block title %}Procurement Records{% endblock %}
+{% block page_title %}Student Records{% endblock %}
+
+{% block content %}
+<div class="card">
+        <div class="card-header">Record Student Items / Cash <a href="{{ url_for('procurement_pdf') }}" class="btn btn-sm btn-gold" style="float:right;">Download PDF</a></div>
+    <div class="table-responsive">
+        <table>
+            <thead><tr><th>Student</th><th>Stream</th><th>Cash Paid</th><th>Proc Status</th><th>Action</th></tr></thead>
+            <tbody id="live-student-tbody">
+                {% for s in students %}
+                <tr>
+                    <td>{{ s.first_name }} {{ s.last_name }}</td>
+                    <td>{{ s.stream }}</td>
+                    <td>{{ s.procurement_records[-1].cash_paid if s.procurement_records else '0' }} UGX</td>
+                    <td><span class="badge badge-{{ 'success' if s.proc_done else 'pending' }}">{{ 'Done' if s.proc_done else 'Pending' }}</span></td>
+                    <td><button onclick="openProcModal({{ s.id }}, '{{ s.first_name }}', '{{ s.stream[:2] }}', '{{ s.gender }}')" class="btn btn-sm btn-primary">Record</button></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="procModal" class="modal-popup" style="top:5%; left:15%; width:70%;">
+    <h3 id="procTitle" style="margin-top:0; color:var(--primary);"></h3>
+    <form id="procForm" method="POST" action="">
+        <div class="form-group">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                <input type="checkbox" name="is_new_student" id="isNewStudentCheckbox" style="width:auto;"> 
+                <strong>New Student</strong> (Auto-assigns default uniforms)
+            </label>
+        </div>
+        <hr style="border-color:var(--border);">
+        <h4 style="margin-top:0; color:var(--gold);">Uniforms Provided</h4>
+        <div id="uniformCheckboxes" style="display:flex; flex-direction:column; gap:8px; margin-bottom:20px;"></div>
+        <hr style="border-color:var(--border);">
+        <h4 style="margin-top:0; color:var(--gold);">Term Requirements</h4>
+        <div id="reqCheckboxes" style="display:flex; flex-direction:column; gap:8px; margin-bottom:20px;"></div>
+        <div id="cashSummary" style="margin-top:20px; padding:15px; background:var(--bg2); border-left:4px solid var(--gold); border-radius:5px;">
+            <strong style="color:var(--text);">Total Cash to Sync to Finance: </strong> 
+            <span id="cashTotalDisplay" style="font-size:1.2rem; color:var(--gold); font-weight:bold;">0 UGX</span>
+        </div>
+        <div style="margin-top:25px; display:flex; gap:10px;">
+            <button type="submit" class="btn btn-gold">Save & Sync Cash to Finance</button>
+            <button type="button" onclick="document.getElementById('procModal').style.display='none'" class="btn btn-primary" style="background:var(--text-muted);">Cancel</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    let currentRequirements = []; 
+    function openProcModal(id, name, classLevel, gender) {
+        document.getElementById('procTitle').innerText = "Procurement for " + name;
+        document.getElementById('procForm').action = "/procurement/save/" + id;
+        document.getElementById('isNewStudentCheckbox').checked = false;
+        const level = (classLevel === 'S5' || classLevel === 'S6') ? 'A' : 'O';
+
+        fetch('/api/uniforms?level=' + level + '&gender=' + gender).then(res => res.json()).then(data => {
+            const uContainer = document.getElementById('uniformCheckboxes'); uContainer.innerHTML = '';
+            if(data.uniforms.length === 0) uContainer.innerHTML = "<p style='color:var(--text-muted);'>No specific uniforms defined.</p>";
+            else data.uniforms.forEach(u => { uContainer.innerHTML += `<div style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:var(--bg); border-radius:5px; border:1px solid var(--border);"><label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1;"><input type="checkbox" name="uniform_id" value="${u.id}" class="uniform-check" data-qty="${u.default_qty}" data-is-new-default="${u.is_new_default}"> ${u.name}</label><input type="number" name="uniform_qty_${u.id}" class="form-control" value="${u.default_qty}" min="1" style="width:70px; margin-left:10px; text-align:center;"></div>`; });
+        });
+
+        fetch('/api/requirements?class_level=' + classLevel).then(res => res.json()).then(data => {
+            const rContainer = document.getElementById('reqCheckboxes'); rContainer.innerHTML = '';
+            currentRequirements = data.requirements;
+            if(currentRequirements.length === 0) rContainer.innerHTML = "<p style='color:var(--text-muted);'>No specific requirements defined.</p>";
+            else currentRequirements.forEach(r => { rContainer.innerHTML += `<div style="display:flex; justify-content:space-between; align-items:center; padding:12px; background:var(--bg); border-radius:5px; border:1px solid var(--border);"><div style="flex:1;"><strong>${r.item_name}</strong><br><small style="color:var(--gold);">Cash Alt: ${r.cash_alternative.toLocaleString()} UGX</small></div><div style="display:flex; gap:20px;"><label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" name="item_${r.id}" class="req-check" data-id="${r.id}" data-type="item" onchange="handleReqCheck(this)"> Item Given</label><label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" name="cash_${r.id}" class="req-check" data-id="${r.id}" data-type="cash" data-cash="${r.cash_alternative}" onchange="handleReqCheck(this)"> Cash Paid</label></div></div>`; });
+            updateCashTotal(); document.getElementById('procModal').style.display = 'block';
+        });
+    }
+    function handleReqCheck(checkbox) { const reqId = checkbox.dataset.id; const type = checkbox.dataset.type; if (checkbox.checked) { const otherType = type === 'item' ? 'cash' : 'item'; const otherCheckbox = document.querySelector(`input.req-check[data-id="${reqId}"][data-type="${otherType}"]`); if (otherCheckbox) otherCheckbox.checked = false; } updateCashTotal(); }
+    function updateCashTotal() { let total = 0; document.querySelectorAll('input.req-check[data-type="cash"]').forEach(cb => { if (cb.checked) total += parseFloat(cb.dataset.cash); }); document.getElementById('cashTotalDisplay').innerText = total.toLocaleString() + ' UGX'; }
+    document.getElementById('isNewStudentCheckbox').addEventListener('change', function() { const isChecked = this.checked; document.querySelectorAll('.uniform-check').forEach(cb => { if(isChecked && cb.dataset.isNewDefault === 'true') { cb.checked = true; const qtyInput = document.querySelector(`input[name="uniform_qty_${cb.value}"]`); if(qtyInput) qtyInput.value = cb.dataset.qty; } }); });
+
+    // ===== AUTO-REFRESH TABLE =====
+    let trackedProc = new Map();
+    document.querySelectorAll('tbody tr').forEach(row => {
+        const name = row.cells[0].textContent;
+        trackedProc.set(name, { row: row, procDone: row.cells[3].textContent.includes('Done') });
+    });
+
+    startAutoRefreshDashboard((students) => {
+        const tbody = document.querySelector('tbody');
+        
+        students.forEach(s => {
+            const fullName = `${s.first_name} ${s.last_name}`;
+            const tracked = trackedProc.get(fullName);
+            
+            if (tracked && tracked.procDone !== s.proc_done) {
+                tracked.procDone = s.proc_done;
+                tracked.row.cells[3].innerHTML = `<span class="badge badge-${s.proc_done ? 'success' : 'pending'}">${s.proc_done ? 'Done' : 'Pending'}</span>`;
+            } else if (!tracked) {
+                const newRow = document.createElement('tr');
+                const cashPaid = '0';
+                newRow.innerHTML = `
+                    <td>${s.first_name} ${s.last_name}</td>
+                    <td>${s.stream}</td>
+                    <td>${cashPaid} UGX</td>
+                    <td><span class="badge badge-${s.proc_done ? 'success' : 'pending'}">${s.proc_done ? 'Done' : 'Pending'}</span></td>
+                    <td><button onclick="openProcModal(${s.id}, '${s.first_name}', '${s.stream.substring(0,2)}', '${s.gender}')" class="btn btn-sm btn-primary">Record</button></td>
+                `;
+                tbody.appendChild(newRow);
+                trackedProc.set(fullName, { row: newRow, procDone: s.proc_done });
+            }
+        });
+    }, 2000);
+</script>
+{% endblock %}

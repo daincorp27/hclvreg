@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% block title %}Medical Office{% endblock %}
+{% block page_title %}Medical Records{% endblock %}
+
+{% block content %}
+<div class="card">
+        <div class="card-header">Students' Health Records <a href="{{ url_for('medical_pdf') }}" class="btn btn-sm btn-gold" style="float:right;">Download PDF</a></div>
+    <div class="table-responsive">
+        <table>
+            <thead><tr><th>Student Name</th><th>Stream</th><th>Last Complaint</th><th>Med Status</th><th>Action</th></tr></thead>
+            <tbody id="live-student-tbody">
+                {% for s in students %}
+                <tr>
+                    <td>{{ s.first_name }} {{ s.last_name }}</td>
+                    <td>{{ s.stream }}</td>
+                    <td>{{ s.health_records[-1].complaint[:40] if s.health_records else 'No record' }}</td>
+                    <td><span class="badge badge-{{ 'success' if s.med_done else 'pending' }}">{{ 'Done' if s.med_done else 'Pending' }}</span></td>
+                    <td><button onclick="openMedModal({{ s.id }}, '{{ s.first_name }}')" class="btn btn-sm btn-primary">Record</button></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Medical Modal -->
+<div id="medModal" style="display:none; position:fixed; top:15%; left:25%; width:50%; background:var(--surface); padding:25px; border-radius:8px; box-shadow:var(--shadow); z-index:999; border-top:5px solid var(--gold);">
+    <h3 id="medTitle" style="margin-top:0;"></h3>
+    <form id="medForm" method="POST" action="">
+        <div class="form-group">
+            <label>Complaint (Leave blank if fine)</label>
+            <textarea name="complaint" class="form-control" rows="3" placeholder="Leave empty to auto-fill 'is fine'"></textarea>
+        </div>
+        <div class="form-group">
+            <label>Treatment</label>
+            <input type="text" name="treatment" class="form-control">
+        </div>
+        <button type="submit" class="btn btn-gold">Save Record</button>
+        <button type="button" onclick="document.getElementById('medModal').style.display='none'" class="btn btn-primary" style="background:var(--text-muted);">Cancel</button>
+    </form>
+</div>
+
+<script>
+    function openMedModal(id, name) {
+        document.getElementById('medTitle').innerText = "Record for " + name;
+        document.getElementById('medForm').action = "/medical/save/" + id;
+        document.getElementById('medModal').style.display = 'block';
+    }
+
+    // ===== AUTO-REFRESH TABLE =====
+    let trackedStudents = new Map();
+    document.querySelectorAll('tbody tr').forEach(row => {
+        const name = row.cells[0].textContent;
+        trackedStudents.set(name, { row: row, medDone: row.cells[3].textContent.includes('Done') });
+    });
+
+    startAutoRefreshDashboard((students) => {
+        const tbody = document.querySelector('tbody');
+        
+        students.forEach(s => {
+            const fullName = `${s.first_name} ${s.last_name}`;
+            const tracked = trackedStudents.get(fullName);
+            
+            if (tracked && tracked.medDone !== s.med_done) {
+                tracked.medDone = s.med_done;
+                tracked.row.cells[3].innerHTML = `<span class="badge badge-${s.med_done ? 'success' : 'pending'}">${s.med_done ? 'Done' : 'Pending'}</span>`;
+            } else if (!tracked) {
+                // New student added
+                const newRow = document.createElement('tr');
+                const lastComplaint = 'No record';
+                newRow.innerHTML = `
+                    <td>${s.first_name} ${s.last_name}</td>
+                    <td>${s.stream}</td>
+                    <td>${lastComplaint}</td>
+                    <td><span class="badge badge-${s.med_done ? 'success' : 'pending'}">${s.med_done ? 'Done' : 'Pending'}</span></td>
+                    <td><button onclick="openMedModal(${s.id}, '${s.first_name}')" class="btn btn-sm btn-primary">Record</button></td>
+                `;
+                tbody.appendChild(newRow);
+                trackedStudents.set(fullName, { row: newRow, medDone: s.med_done });
+            }
+        });
+    }, 2000);
+</script>
+{% endblock %}

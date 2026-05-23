@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}Campus Faith{% endblock %}
+{% block page_title %}Campus Faith Tracking{% endblock %}
+
+{% block content %}
+<div class="card">
+        <div class="card-header">Record Student Religion <a href="{{ url_for('faith_pdf') }}" class="btn btn-sm btn-gold" style="float:right;">Download PDF</a></div>
+    <div class="table-responsive">
+        <table>
+            <thead><tr><th>Student Name</th><th>Stream</th><th>Current Religion</th><th>Faith Status</th><th>Action</th></tr></thead>
+            <tbody id="live-student-tbody">
+                {% for s in students %}
+                <tr>
+                    <td>{{ s.first_name }} {{ s.last_name }}</td>
+                    <td>{{ s.stream }}</td>
+                    <td>{{ s.religion or 'Not Recorded' }}</td>
+                    <td><span class="badge badge-{{ 'success' if s.faith_done else 'pending' }}">{{ 'Done' if s.faith_done else 'Pending' }}</span></td>
+                    <td>
+                        <form action="{{ url_for('save_faith', sid=s.id) }}" method="POST" style="display:flex; gap:5px;">
+                            <select name="religion" class="form-control" style="width:150px;">
+                                <option value="Catholic">Catholic</option>
+                                <option value="Protestant/Anglican">Protestant</option>
+                                <option value="Muslim">Muslim</option>
+                                <option value="Pentecostal">Pentecostal</option>
+                                <option value="SDA">SDA</option>
+                                <option value="Other">Other</option>
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-gold">Save</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // ===== AUTO-REFRESH TABLE =====
+    let trackedFaith = new Map();
+    document.querySelectorAll('tbody tr').forEach(row => {
+        const name = row.cells[0].textContent;
+        trackedFaith.set(name, { row: row, faithDone: row.cells[3].textContent.includes('Done') });
+    });
+
+    startAutoRefreshDashboard((students) => {
+        const tbody = document.querySelector('tbody');
+        
+        students.forEach(s => {
+            const fullName = `${s.first_name} ${s.last_name}`;
+            const tracked = trackedFaith.get(fullName);
+            
+            if (tracked && tracked.faithDone !== s.faith_done) {
+                tracked.faithDone = s.faith_done;
+                tracked.row.cells[3].innerHTML = `<span class="badge badge-${s.faith_done ? 'success' : 'pending'}">${s.faith_done ? 'Done' : 'Pending'}</span>`;
+            } else if (!tracked) {
+                const newRow = document.createElement('tr');
+                newRow.innerHTML = `
+                    <td>${s.first_name} ${s.last_name}</td>
+                    <td>${s.stream}</td>
+                    <td>${s.religion || 'Not Recorded'}</td>
+                    <td><span class="badge badge-${s.faith_done ? 'success' : 'pending'}">${s.faith_done ? 'Done' : 'Pending'}</span></td>
+                    <td>
+                        <form action="/faith/save/${s.id}" method="POST" style="display:flex; gap:5px;">
+                            <select name="religion" class="form-control" style="width:150px;">
+                                <option value="Catholic">Catholic</option>
+                                <option value="Protestant/Anglican">Protestant</option>
+                                <option value="Muslim">Muslim</option>
+                                <option value="Pentecostal">Pentecostal</option>
+                                <option value="SDA">SDA</option>
+                                <option value="Other">Other</option>
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-gold">Save</button>
+                        </form>
+                    </td>
+                `;
+                tbody.appendChild(newRow);
+                trackedFaith.set(fullName, { row: newRow, faithDone: s.faith_done });
+            }
+        });
+    }, 2000);
+</script>
+{% endblock %}

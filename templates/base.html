@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}HCLV Hub{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='logo.png') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Enhance bottom nav for many items */
+        .bottom-nav {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none; /* Firefox */
+        }
+        .bottom-nav::-webkit-scrollbar {
+            display: none; /* Chrome, Safari */
+        }
+        .bottom-nav a {
+            flex-shrink: 0; /* Prevents links from shrinking too small */
+        }
+        .global-footer {
+            width: 100%;
+            box-sizing: border-box;
+            text-align: center;
+            padding: 12px 16px;
+            font-size: 0.9rem;
+            color: #666;
+            background: rgba(0, 0, 0, 0.03);
+            border-top: 1px solid rgba(0, 0, 0, 0.08);
+            margin-top: 12px;
+        }
+        .global-footer a {
+            color: inherit;
+            text-decoration: none;
+            margin: 0 4px;
+            white-space: nowrap;
+        }
+        .global-footer span {
+            display: inline-block;
+            margin: 0 4px;
+        }
+        .global-footer a:hover {
+            text-decoration: underline;
+        }
+        @media (max-width: 640px) {
+            .global-footer {
+                font-size: 0.85rem;
+                padding: 10px 12px;
+            }
+            .global-footer span,
+            .global-footer a {
+                display: inline-block;
+                margin: 4px 2px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <img src="{{ url_for('static', filename='logo.png') }}" alt="Badge">
+                <h2>Holy Cross Lake View</h2>
+                <small>S.S.S Wanyange</small>
+            </div>
+            <nav class="nav-menu">
+                {% if session.get('role') == 'super_admin' %}
+                    <a href="{{ url_for('dashboard') }}" class="nav-item"><i class="fas fa-tachometer-alt"></i> Main Dashboard</a>
+                    <!-- <a href="{{ url_for('su_dashboard') }}" class="nav-item"><i class="fas fa-chart-line"></i> Dashboard Stats</a> -->
+                    <a href="{{ url_for('su_users') }}" class="nav-item"><i class="fas fa-user-plus"></i> Create Office User</a>
+                    <a href="{{ url_for('su_hostels') }}" class="nav-item"><i class="fas fa-bed"></i> Manage Hostels</a>
+                    <a href="{{ url_for('su_reports') }}" class="nav-item"><i class="fas fa-file-pdf"></i> Generate Reports</a>
+
+                {% elif session.get('role') == 'registrar' %}
+                    <div class="nav-group-title">Registrar Office</div>
+                    <a href="{{ url_for('registrar_dashboard') }}" class="nav-item"><i class="fas fa-clipboard-list"></i> Register Students</a>
+
+                {% elif session.get('role') == 'medical' %}
+                    <div class="nav-group-title">Medical Office</div>
+                    <a href="{{ url_for('medical_dashboard') }}" class="nav-item"><i class="fas fa-heartbeat"></i> Health Records</a>
+
+                {% elif session.get('role') == 'procurement' %}
+                    <div class="nav-group-title">Procurement Office</div>
+                    <a href="{{ url_for('proc_records') }}" class="nav-item"><i class="fas fa-clipboard-check"></i> Student Records</a>
+                    <a href="{{ url_for('proc_uniforms') }}" class="nav-item"><i class="fas fa-shirt"></i> Manage Uniforms</a>
+                    <a href="{{ url_for('proc_requirements') }}" class="nav-item"><i class="fas fa-list-check"></i> Term Requirements</a>
+
+                {% elif session.get('role') == 'finance' %}
+                    <div class="nav-group-title">Finance Office</div>
+                    <a href="{{ url_for('finance_dashboard') }}" class="nav-item"><i class="fas fa-coins"></i> Fee Structures & Pay</a>
+
+                {% elif session.get('role') == 'hostel' %}
+                    <div class="nav-group-title">Hostel Office</div>
+                    <a href="{{ url_for('hostel_dashboard') }}" class="nav-item"><i class="fas fa-house-user"></i> Hostel Allocation</a>
+
+                {% elif session.get('role') == 'statistics' %}
+                    <div class="nav-group-title">Statistics Office</div>
+                    <a href="{{ url_for('statistics_dashboard') }}" class="nav-item"><i class="fas fa-id-card"></i> Meal Card Issuance</a>
+
+                {% elif session.get('role') == 'faith' %}
+                    <div class="nav-group-title">Campus Faith</div>
+                    <a href="{{ url_for('faith_dashboard') }}" class="nav-item"><i class="fas fa-church"></i> Faith Records</a>
+                {% endif %}
+            </nav>
+            <div class="sidebar-footer">
+                <a href="{{ url_for('profile') }}" class="nav-item" style="border:none; font-size:0.9rem;"><i class="fas fa-user-cog"></i> Profile Settings</a>
+                <a href="{{ url_for('logout') }}" class="nav-item" style="border:none; font-size:0.9rem; color:var(--error);"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div class="top-bar">
+                <div>
+                    <h1 class="page-title">{% block page_title %}Dashboard{% endblock %}</h1>
+                    <div class="top-bar-greeting">Welcome back, <strong>{{ session.get('name', 'User') }}</strong></div>
+                </div>
+                <button class="theme-switch" onclick="toggleTheme()">
+                    <i class="fas fa-moon" id="theme-icon"></i> <span id="theme-text">Dark</span>
+                </button>
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div style="padding:12px; border-radius:5px; margin-bottom:15px; background: var(--{{ category }}-bg, #eee); color: var(--{{ category }}); border-left: 5px solid var(--{{ category }});">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- DYNAMIC MOBILE BOTTOM NAV -->
+    <div class="bottom-nav">
+        {% if session.get('role') == 'super_admin' %}
+            <a href="{{ url_for('dashboard') }}"><i class="fas fa-home"></i> Home</a>
+            <a href="{{ url_for('su_users') }}"><i class="fas fa-user-plus"></i> Users</a>
+            <a href="{{ url_for('su_hostels') }}"><i class="fas fa-bed"></i> Hostels</a>
+            <a href="{{ url_for('su_reports') }}"><i class="fas fa-file-pdf"></i> Reports</a>
+            <a href="{{ url_for('profile') }}"><i class="fas fa-user-cog"></i> Profile</a>
+            <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Exit</a>
+            
+        {% elif session.get('role') == 'registrar' %}
+            <a href="{{ url_for('registrar_dashboard') }}"><i class="fas fa-clipboard-list"></i> Register</a>
+            <a href="{{ url_for('profile') }}"><i class="fas fa-user-cog"></i> Profile</a>
+            <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Exit</a>
+            
+        {% elif session.get('role') == 'medical' %}
+            <a href="{{ url_for('medical_dashboard') }}"><i class="fas fa-heartbeat"></i> Medical</a>
+            <a href="{{ url_for('profile') }}"><i class="fas fa-user-cog"></i> Profile</a>
+            <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Exit</a>
+            
+        {% elif session.get('role') == 'procurement' %}
+            <a href="{{ url_for('proc_records') }}"><i class="fas fa-clipboard-check"></i> Records</a>
+            <a href="{{ url_for('proc_uniforms') }}"><i class="fas fa-shirt"></i> Uniforms</a>
+            <a href="{{ url_for('proc_requirements') }}"><i class="fas fa-list-check"></i> Reqs</a>
+            <a href="{{ url_for('profile') }}"><i class="fas fa-user-cog"></i> Profile</a>
+            <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Exit</a>
+            
+        {% elif session.get('role') == 'finance' %}
+            <a href="{{ url_for('finance_dashboard') }}"><i class="fas fa-coins"></i> Finance</a>
+            <a href="{{ url_for('profile') }}"><i class="fas fa-user-cog"></i> Profile</a>
+            <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Exit</a>
+            
+        {% elif session.get('role') == 'hostel' %}
+            <a href="{{ url_for('hostel_dashboard') }}"><i class="fas fa-house-user"></i> Hostel</a>
+            <a href="{{ url_for('profile') }}"><i class="fas fa-user-cog"></i> Profile</a>
+            <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Exit</a>
+            
+        {% elif session.get('role') == 'statistics' %}
+            <a href="{{ url_for('statistics_dashboard') }}"><i class="fas fa-id-card"></i> Stats</a>
+            <a href="{{ url_for('profile') }}"><i class="fas fa-user-cog"></i> Profile</a>
+            <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Exit</a>
+            
+        {% elif session.get('role') == 'faith' %}
+            <a href="{{ url_for('faith_dashboard') }}"><i class="fas fa-church"></i> Faith</a>
+            <a href="{{ url_for('profile') }}"><i class="fas fa-user-cog"></i> Profile</a>
+            <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Exit</a>
+            
+        {% else %}
+            <a href="{{ url_for('dashboard') }}"><i class="fas fa-home"></i> Home</a>
+            <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Exit</a>
+        {% endif %}
+    </div>
+
+    <footer class="global-footer">
+        <span>Product by:</span>
+        <a href="mailto:kephache55@gmail.com">CKS-Tech</a>
+        <span>|</span>
+        <a href="mailto:ellaish27@gmail.com">D@in Corp.</a>
+        <span>|</span>
+        <a href="mailto:piusprince806@gmail.com">Joxe_verse</a>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const newTheme = html.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+            html.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            document.getElementById('theme-icon').className = newTheme === 'light' ? 'fas fa-moon' : 'fas fa-sun';
+            document.getElementById('theme-text').innerText = newTheme === 'light' ? 'Dark' : 'Light';
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            if(savedTheme === 'dark') {
+                document.getElementById('theme-icon').className = 'fas fa-sun';
+                document.getElementById('theme-text').innerText = 'Light';
+            }
+
+            // ===== SILENT REAL-TIME SYNC =====
+            const liveTbody = document.getElementById('live-student-tbody');
+            if (liveTbody) {
+                setInterval(function() {
+                    fetch(window.location.href)
+                    .then(response => response.text())
+                    .then(html => {
+                        const parser = new DOMParser();
+                        const doc = parser.parseFromString(html, 'text/html');
+                        const newTbody = doc.getElementById('live-student-tbody');
+                        
+                        if (newTbody && liveTbody.innerHTML !== newTbody.innerHTML) {
+                            liveTbody.innerHTML = newTbody.innerHTML;
+                        }
+                    })
+                    .catch(err => console.error('Silent sync failed:', err));
+                }, 5000); 
+            }
+        });
+    </script>
+    
+    {% block scripts %}{% endblock %}
+</body>
+</html>

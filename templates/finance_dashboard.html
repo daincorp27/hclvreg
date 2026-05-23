@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% block title %}Finance{% endblock %}
+{% block page_title %}Bursar Dashboard{% endblock %}
+
+{% block content %}
+<div class="stat-grid">
+    <div class="stat-card">
+        <div class="stat-info"><h3>{{ total_tuition|round|int }} UGX</h3><p>Tuition Collected</p></div>
+        <i class="fas fa-money-bill-wave fa-2x" style="color:var(--primary)"></i>
+    </div>
+    <div class="stat-card gold">
+        <div class="stat-info"><h3>{{ total_proc_cash|round|int }} UGX</h3><p>Procurement Cash (Excluded)</p></div>
+        <i class="fas fa-boxes-stacked fa-2x" style="color:var(--gold)"></i>
+    </div>
+    <div class="stat-card">
+        <div class="stat-info"><h3>{{ total_balance|round|int }} UGX</h3><p>Total Outstanding Balance</p></div>
+        <i class="fas fa-scale-balanced fa-2x" style="color:var(--info)"></i>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">Bank Details</div>
+    <div class="card-body" style="line-height:1.6;">
+        <div><strong>Bank of Baroda</strong> - 95030200000301</div>
+        <div><strong>I & M</strong> - 12173504010102</div>
+        <div><strong>Stanbic Bank</strong> - 9030005732378</div>
+        <div><strong>Centenary Bank</strong> - 3100084557</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">Declare Fee Structure</div>
+    <form action="{{ url_for('add_fee_structure') }}" method="POST" class="form-grid" style="margin-bottom:20px;">
+        <div class="form-group"><label>Class</label><select name="class_level" class="form-control"><option>S1</option><option>S2</option><option>S3</option><option>S4</option><option>S5</option><option>S6</option></select></div>
+        <div class="form-group"><label>Section</label><select name="section" class="form-control"><option>Boarding</option><option>Day</option></select></div>
+        <div class="form-group"><label>Tuition (UGX)</label><input type="number" name="tuition" class="form-control" value="0"></div>
+        <div class="form-group"><label>Foods & Nutrition Base (UGX)</label><input type="number" name="foods_nutrition" class="form-control" value="50000"></div>
+        <div class="form-group" style="align-self:flex-end;"><button type="submit" class="btn btn-primary">Set Structure</button></div>
+    </form>
+    <div class="table-responsive">
+        <table>
+            <thead><tr><th>Class</th><th>Section</th><th>Tuition</th><th>Foods/Nutrition</th><th>Action</th></tr></thead>
+            <tbody>
+                {% for fs in structures %}
+                <tr>
+                    <td>{{ fs.class_level }}</td><td>{{ fs.section }}</td><td>{{ fs.tuition }}</td><td>{{ fs.foods_nutrition }}</td>
+                    <td>
+                        <button class="btn btn-sm btn-gold edit-struct-btn" 
+                            data-id="{{ fs.id }}" data-class="{{ fs.class_level }}" data-section="{{ fs.section }}"
+                            data-tuition="{{ fs.tuition }}" data-foods="{{ fs.foods_nutrition }}">
+                            Edit
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+        <div class="card-header">Student Fees <a href="{{ url_for('finance_pdf') }}" class="btn btn-sm btn-gold" style="float:right;">Download PDF</a></div>
+    <div class="table-responsive">
+        <table>
+            <thead><tr><th>Student</th><th>Stream</th><th>Tuition Paid</th><th>Proc Cash (Synced)</th><th>Balance</th><th>Fin Status</th><th>Action</th></tr></thead>
+            <tbody>
+                {% for s in students %}
+                <tr>
+                    <td>{{ s.first_name }} {{ s.last_name }}</td>
+                    <td>{{ s.stream }}</td>
+                    <td>{{ s.tuition_paid|round|int }} UGX</td>
+                    <td>{{ s.proc_cash_received|round|int }} UGX</td>
+                    <td>{{ s.fee_balance|round|int }} UGX</td>
+                    <td><span class="badge badge-{{ 'success' if s.fin_done else 'pending' }}">{{ 'Done' if s.fin_done else 'Pending' }}</span></td>
+                    <td>
+                        <button class="btn btn-sm btn-primary edit-fin-btn" 
+                            data-id="{{ s.id }}" data-name="{{ s.first_name }}" 
+                            data-tuition="{{ s.tuition_paid|round|int }}" 
+                            data-foods="{{ s.foods_paid|round|int }}"
+                            data-existing="{{ s.existing_balance|round|int }}">
+                            Edit / Record
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Edit Fee Structure Modal -->
+<div id="editStructModal" class="modal-popup" style="top:20%; left:30%; width:40%;">
+    <h3 style="margin-top:0; color:var(--primary);">Edit Fee Structure</h3>
+    <form id="editStructForm" method="POST" action="">
+        <div class="form-group"><label>Class</label><select id="es_class" name="class_level" class="form-control"><option>S1</option><option>S2</option><option>S3</option><option>S4</option><option>S5</option><option>S6</option></select></div>
+        <div class="form-group"><label>Section</label><select id="es_section" name="section" class="form-control"><option>Boarding</option><option>Day</option></select></div>
+        <div class="form-group"><label>Tuition (UGX)</label><input type="number" id="es_tuition" name="tuition" class="form-control"></div>
+        <div class="form-group"><label>Foods & Nutrition Base (UGX)</label><input type="number" id="es_foods" name="foods_nutrition" class="form-control"></div>
+        <div style="display:flex; gap:10px; margin-top:20px;">
+            <button type="submit" class="btn btn-gold">Save Changes</button>
+            <button type="button" onclick="document.getElementById('editStructModal').style.display='none'" class="btn btn-primary" style="background:var(--text-muted);">Cancel</button>
+        </div>
+    </form>
+</div>
+
+<!-- Edit Student Finance Modal -->
+<div id="editFinModal" class="modal-popup" style="top:20%; left:30%; width:40%;">
+    <h3 id="ef_title" style="margin-top:0; color:var(--primary);"></h3>
+    <form id="editFinForm" method="POST" action="">
+        <div class="form-group"><label>Tuition Paid (UGX)</label><input type="number" step="0.01" id="ef_tuition" name="tuition" class="form-control"></div>
+        <div class="form-group"><label>Existing Balance (Past Unpaid Fees)</label><input type="number" step="0.01" id="ef_existing" name="existing_balance" class="form-control"></div>
+        <div class="form-group">
+            <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:bold; color:var(--text); margin-bottom:10px;">
+                <input type="checkbox" id="ef_offers_fn" onchange="toggleFoodsFee()" style="width:auto; cursor:pointer;"> 
+                Student Offers Foods & Nutrition
+            </label>
+            <label>Foods/Nutrition Paid (UGX)</label>
+            <input type="number" step="0.01" id="ef_foods" name="foods_nutrition" class="form-control">
+            <small style="color:var(--text-muted);">Automatically sets to 50,000 if checked, 0 if unchecked.</small>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:20px;">
+            <button type="submit" class="btn btn-gold">Save Payment</button>
+            <button type="button" onclick="document.getElementById('editFinModal').style.display='none'" class="btn btn-primary" style="background:var(--text-muted);">Cancel</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    // Fee Structure Edit
+    document.querySelectorAll('.edit-struct-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.getElementById('editStructForm').action = "/finance/edit_structure/" + this.dataset.id;
+            document.getElementById('es_class').value = this.dataset.class;
+            document.getElementById('es_section').value = this.dataset.section;
+            document.getElementById('es_tuition').value = this.dataset.tuition;
+            document.getElementById('es_foods').value = this.dataset.foods;
+            document.getElementById('editStructModal').style.display = 'block';
+        });
+    });
+
+    // Student Finance Edit
+    document.querySelectorAll('.edit-fin-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const id = this.dataset.id;
+            const name = this.dataset.name;
+            document.getElementById('ef_title').innerText = "Fees for " + name;
+            document.getElementById('editFinForm').action = "/finance/save/" + id;
+            document.getElementById('ef_tuition').value = this.dataset.tuition;
+            document.getElementById('ef_existing').value = this.dataset.existing || 0;
+            
+            const foodsPaid = parseFloat(this.dataset.foods);
+            document.getElementById('ef_foods').value = foodsPaid;
+            // Check the box if they have paid any amount towards Foods & Nutrition
+            document.getElementById('ef_offers_fn').checked = foodsPaid > 0;
+            
+            document.getElementById('editFinModal').style.display = 'block';
+        });
+    });
+
+    // Toggle Foods & Nutrition Fee
+    function toggleFoodsFee() {
+        const isChecked = document.getElementById('ef_offers_fn').checked;
+        document.getElementById('ef_foods').value = isChecked ? 50000 : 0;
+    }
+</script>
+{% endblock %}

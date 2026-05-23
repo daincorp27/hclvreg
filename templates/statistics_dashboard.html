@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block title %}Statistics Office{% endblock %}
+{% block page_title %}Meal Card Issuance{% endblock %}
+
+{% block content %}
+<div class="card">
+        <div class="card-header">Record Meal Card Issuance <a href="{{ url_for('statistics_pdf') }}" class="btn btn-sm btn-gold" style="float:right;">Download PDF</a></div>
+    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 20px;">
+        Click "Issue Meal Card" to register that the student has received their meal card and is cleared by the Statistics Office.
+    </p>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Student Name</th>
+                    <th>Stream</th>
+                    <th>Gender</th>
+                    <th>Card Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="live-student-tbody">
+                {% for s in students %}
+                <tr>
+                    <td>{{ s.first_name }} {{ s.last_name }}</td>
+                    <td>{{ s.stream }}</td>
+                    <td>{{ s.gender }}</td>
+                    <td>
+                        {% if s.stat_done %}
+                            <span class="badge badge-success">Card Issued ✅</span>
+                        {% else %}
+                            <span class="badge badge-pending">Pending</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if not s.stat_done %}
+                            <form action="{{ url_for('save_statistics', sid=s.id) }}" method="POST" style="display:inline;">
+                                <button type="submit" class="btn btn-sm btn-gold" onclick="return confirm('Issue meal card for {{ s.first_name }}?')">
+                                    <i class="fas fa-id-card"></i> Issue Meal Card
+                                </button>
+                            </form>
+                        {% else %}
+                            <span style="color: var(--text-muted); font-size:0.85rem;">Completed</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

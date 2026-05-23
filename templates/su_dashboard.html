@@ -1,0 +1,203 @@
+{% extends 'base.html' %}
+{% block title %}Super Admin Dashboard{% endblock %}
+{% block page_title %}System Analytics{% endblock %}
+
+{% block content %}
+<div class="stat-grid">
+    <div class="stat-card">
+        <div class="stat-info"><h3>{{ students|length }}</h3><p>Total Students</p></div>
+        <i class="fas fa-users fa-2x" style="color:var(--primary)"></i>
+    </div>
+    <div class="stat-card gold">
+        <div class="stat-info"><h3>{{ users|length }}</h3><p>System Users</p></div>
+        <i class="fas fa-user-shield fa-2x" style="color:var(--gold)"></i>
+    </div>
+    <div class="stat-card">
+        <div class="stat-info"><h3>{{ hostels|length }}</h3><p>Hostels</p></div>
+        <i class="fas fa-bed fa-2x" style="color:var(--primary)"></i>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">System Overview Video</div>
+    <div class="card-body" style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
+        <div style="flex:1; min-width:220px;">
+            <strong>System Overview</strong>
+            <p style="margin:6px 0 0; color:var(--text-muted);">A short walkthrough of the system features and navigation.</p>
+            <div style="margin-top:10px; display:flex; gap:8px; align-items:center;">
+                <button id="su_play_btn" class="btn btn-primary" style="display:inline-flex; align-items:center; gap:8px;"><i class="fas fa-play"></i> Play</button>
+                <a id="su_download_btn" href="{{ url_for('static', filename='system overview.mp4') }}" download class="btn btn-gold" style="display:inline-flex; align-items:center; gap:8px;"><i class="fas fa-download"></i> Download</a>
+                <button id="su_open_btn" class="btn btn-secondary" style="display:inline-flex; align-items:center; gap:8px;"><i class="fas fa-external-link-alt"></i> Open</button>
+                <button id="su_mark_btn" class="btn btn-sm" style="background:var(--text-muted); margin-left:8px;">Mark as Watched</button>
+            </div>
+            <div id="su_status" style="margin-top:8px; color:var(--success); font-weight:600; display:none;">Watched ✓</div>
+        </div>
+        <div style="flex:0 0 320px;">
+            <video id="su_video_preview" width="320" height="180" muted playsinline style="background:#000; border:1px solid rgba(0,0,0,0.06);">
+                <source src="{{ url_for('static', filename='system overview.mp4') }}" type="video/mp4">
+                Your browser does not support the video tag.
+            </video>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">Student Registration Trend</div>
+    <div style="position: relative; height:400px; width:100%;">
+        <canvas id="registrationChart"></canvas>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('registrationChart').getContext('2d');
+    const registrationChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: {{ dates | tojson }},
+            datasets: [{
+                label: 'Students Registered Per Day',
+                data: {{ counts | tojson }},
+                borderColor: 'rgba(212, 175, 55, 1)', // Gold
+                backgroundColor: 'rgba(26, 47, 94, 0.2)', // Primary light
+                borderWidth: 3,
+                pointBackgroundColor: 'rgba(212, 175, 55, 1)',
+                fill: true,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: { stepSize: 1 }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'top'
+                }
+            }
+        }
+    });
+
+    // ===== AUTO-REFRESH STATS =====
+    let lastStudentCount = {{ students|length }};
+    
+    startAutoRefreshDashboard((students) => {
+        const newCount = students.length;
+        if (newCount > lastStudentCount) {
+            lastStudentCount = newCount;
+            // Update the student count stat card
+            const statCards = document.querySelectorAll('.stat-card');
+            if (statCards.length > 0) {
+                const studentCard = statCards[0];
+                studentCard.querySelector('h3').innerText = newCount;
+                // Optional: flash animation to indicate update
+                studentCard.style.backgroundColor = 'rgba(212, 175, 55, 0.3)';
+                setTimeout(() => {
+                    studentCard.style.backgroundColor = '';
+                }, 500);
+            }
+        }
+    }, 2000);
+</script>
+
+</script>
+
+<script>
+// System overview video actions
+(() => {
+    const videoSrc = "{{ url_for('static', filename='system overview.mp4') }}";
+    const playBtn = document.getElementById('su_play_btn');
+    const openBtn = document.getElementById('su_open_btn');
+    const markBtn = document.getElementById('su_mark_btn');
+    const statusEl = document.getElementById('su_status');
+    const preview = document.getElementById('su_video_preview');
+
+    function watchedKey() { return 'su_sys_overview_watched'; }
+    function isWatched() { return localStorage.getItem(watchedKey()) === '1'; }
+    function setWatched(val) { localStorage.setItem(watchedKey(), val ? '1' : '0'); updateUI(); }
+    function updateUI() {
+        if (isWatched()) {
+            statusEl.style.display = 'block';
+            markBtn.innerText = 'Unmark Watched';
+            markBtn.style.background = 'var(--success)';
+        } else {
+            statusEl.style.display = 'none';
+            markBtn.innerText = 'Mark as Watched';
+            markBtn.style.background = 'var(--text-muted)';
+        }
+    }
+
+    // Create modal player on demand
+    function createModal() {
+        const overlay = document.createElement('div');
+        overlay.id = 'su_video_modal';
+        overlay.style.position = 'fixed';
+        overlay.style.inset = '0';
+        overlay.style.background = 'rgba(0,0,0,0.7)';
+        overlay.style.display = 'flex';
+        overlay.style.alignItems = 'center';
+        overlay.style.justifyContent = 'center';
+        overlay.style.zIndex = 2000;
+
+        const container = document.createElement('div');
+        container.style.width = '90%';
+        container.style.maxWidth = '960px';
+        container.style.background = 'var(--bg)';
+        container.style.padding = '10px';
+        container.style.borderRadius = '6px';
+        container.style.boxShadow = '0 8px 30px rgba(0,0,0,0.4)';
+
+        const close = document.createElement('button');
+        close.className = 'btn';
+        close.innerText = 'Close';
+        close.style.float = 'right';
+
+        const vid = document.createElement('video');
+        vid.controls = true;
+        vid.autoplay = true;
+        vid.style.width = '100%';
+        vid.src = videoSrc;
+
+        close.addEventListener('click', () => {
+            vid.pause();
+            document.body.removeChild(overlay);
+        });
+
+        vid.addEventListener('ended', () => { setWatched(true); });
+
+        container.appendChild(close);
+        container.appendChild(vid);
+        overlay.appendChild(container);
+        document.body.appendChild(overlay);
+    }
+
+    playBtn.addEventListener('click', () => {
+        createModal();
+    });
+
+    openBtn.addEventListener('click', () => {
+        window.open(videoSrc, '_blank');
+    });
+
+    markBtn.addEventListener('click', () => {
+        setWatched(!isWatched());
+    });
+
+    // Toggle preview play on hover/click for quick glance
+    preview.addEventListener('mouseenter', () => { preview.play().catch(()=>{}); });
+    preview.addEventListener('mouseleave', () => { preview.pause(); preview.currentTime = 0; });
+
+    // initialize
+    updateUI();
+})();
+</script>
+
+{% endblock %}

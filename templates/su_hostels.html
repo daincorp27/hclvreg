@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}Manage Hostels{% endblock %}
+{% block page_title %}Manage Hostels{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">Add New Hostel</div>
+    <form action="{{ url_for('create_hostel') }}" method="POST" class="form-grid" style="margin-bottom:20px;">
+        <div class="form-group"><label>Hostel Name</label><input type="text" name="name" class="form-control" required></div>
+        <div class="form-group"><label>Gender Type</label><select name="gender_type" class="form-control"><option value="M">Boys Only</option><option value="F">Girls Only</option><option value="B">Both</option></select></div>
+        <div class="form-group" style="align-self:flex-end;"><button type="submit" class="btn btn-gold">Add Hostel</button></div>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header">Current Hostels</div>
+    <div class="table-responsive">
+        <table>
+            <thead><tr><th>Name</th><th>Gender Allocation</th><th>Action</th></tr></thead>
+            <tbody id="live-student-tbody">
+                {% for h in hostels %}
+                <tr>
+                    <td><strong>{{ h.name }}</strong></td>
+                    <td>
+                        {% if h.gender_type == 'M' %} Boys Only
+                        {% elif h.gender_type == 'F' %} Girls Only
+                        {% else %} Both (Mixed) {% endif %}
+                    </td>
+                    <td><a href="{{ url_for('delete_hostel', hid=h.id) }}" class="btn btn-sm btn-primary" style="background:var(--error);" onclick="return confirm('Are you sure you want to delete this hostel?')">Delete</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

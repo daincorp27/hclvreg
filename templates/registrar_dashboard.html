@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+{% block title %}Registrar{% endblock %}
+{% block page_title %}Student Registration{% endblock %}
+
+{% block content %}
+<div class="card">
+        <div class="card-header">Register Students <a href="{{ url_for('registrar_pdf') }}" class="btn btn-sm btn-gold" style="float:right;">Download PDF</a></div>
+    <form action="{{ url_for('register_student') }}" method="POST" class="form-grid">
+        <div class="form-group">
+            <label>First Name</label>
+            <input type="text" name="first_name" id="first_name" class="form-control" list="name-suggestions" required>
+            <datalist id="name-suggestions"></datalist>
+        </div>
+        <div class="form-group"><label>Last Name</label><input type="text" name="last_name" class="form-control" required></div>
+        <div class="form-group"><label>Other Names</label><input type="text" name="other_names" class="form-control"></div>
+        <div class="form-group">
+            <label>Gender (Strict)</label>
+            <select name="gender" class="form-control"><option value="M">Male (M)</option><option value="F">Female (F)</option></select>
+        </div>
+        <div class="form-group">
+            <label>Class</label>
+            <select name="class_level" id="class_level" class="form-control" required>
+                <option value="S1">S1</option><option value="S2">S2</option><option value="S3">S3</option>
+                <option value="S4">S4</option><option value="S5">S5</option><option value="S6">S6</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Stream</label>
+            <select name="stream_letter" id="stream_letter" class="form-control" required>
+                <!-- Populated by JS -->
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Section</label>
+            <select name="section" class="form-control"><option>Boarding</option><option>Day</option></select>
+        </div>
+        <div class="form-group" style="align-self:flex-end;">
+            <button type="submit" class="btn btn-primary">Register & Sign In</button>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header">Registered Students</div>
+    <div class="table-responsive">
+        <table>
+            <thead><tr><th>Name</th><th>Gender</th><th>Class/Stream</th><th>Section</th><th>Clearance</th></tr></thead>
+            <tbody id="live-student-tbody">
+                {% for s in students %}
+                <tr>
+                    <td>{{ s.first_name }} {{ s.last_name }}</td>
+                    <td>{{ s.gender }}</td>
+                    <td>{{ s.stream }}</td>
+                    <td>{{ s.section }}</td>
+                    <td><span class="badge badge-{{ 'success' if s.clearance_status=='Cleared' else 'pending' }}">{{ s.clearance_status }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // Strict Stream Logic
+    const classLevel = document.getElementById('class_level');
+    const streamLetter = document.getElementById('stream_letter');
+    
+    function updateStreams() {
+        const val = classLevel.value;
+        streamLetter.innerHTML = '';
+        let options = [];
+        if (val === 'S5' || val === 'S6') {
+            options = ['P', 'A', 'B']; // Physicals, Arts, Biologicals
+        } else {
+            options = ['A', 'B', 'C', 'D', 'E'];
+        }
+        options.forEach(opt => {
+            const el = document.createElement('option');
+            el.value = opt;
+            el.text = val === 'S5' || val === 'S6' ? (opt === 'P' ? 'Physicals' : opt === 'A' ? 'Arts' : 'Biologicals') : opt;
+            streamLetter.appendChild(el);
+        });
+    }
+    classLevel.addEventListener('change', updateStreams);
+    updateStreams();
+
+    // Auto-suggest logic
+    const firstNameInput = document.getElementById('first_name');
+    const datalist = document.getElementById('name-suggestions');
+    firstNameInput.addEventListener('input', async () => {
+        if(firstNameInput.value.length > 1) {
+            const res = await fetch(`/api/suggest_names?q=${firstNameInput.value}`);
+            const data = await res.json();
+            datalist.innerHTML = '';
+            data.suggestions.forEach(name => {
+                const opt = document.createElement('option');
+                opt.value = name;
+                datalist.appendChild(opt);
+            });
+        }
+    });
+
+    // ===== AUTO-REFRESH TABLE =====
+    let registeredStudentIds = new Set();
+    // Collect current student IDs
+    document.querySelectorAll('tbody tr').forEach(row => {
+        const name = row.cells[0].textContent;
+        registeredStudentIds.add(name);
+    });
+
+    startAutoRefreshDashboard((students) => {
+        const tbody = document.querySelector('tbody');
+        let newStudentsAdded = false;
+
+        students.forEach(s => {
+            const fullName = `${s.first_name} ${s.last_name}`;
+            if (!registeredStudentIds.has(fullName)) {
+                registeredStudentIds.add(fullName);
+                const newRow = document.createElement('tr');
+                newRow.innerHTML = `
+                    <td>${s.first_name} ${s.last_name}</td>
+                    <td>${s.gender}</td>
+                    <td>${s.stream}</td>
+                    <td>${s.section}</td>
+                    <td><span class="badge badge-${s.clearance_status === 'Cleared' ? 'success' : 'pending'}">${s.clearance_status}</span></td>
+                `;
+                tbody.insertBefore(newRow, tbody.firstChild);
+                newStudentsAdded = true;
+            }
+        });
+    }, 2000);
+</script>
+{% endblock %}
